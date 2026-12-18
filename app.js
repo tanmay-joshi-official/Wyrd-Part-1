@@ -166,10 +166,67 @@ function getVisibleItems() {
   return state.items;
 }
 
-function renderSummary(items) {
-  const todayMidnight = new Date();
-  todayMidnight.setHours(0, 0, 0, 0);
+function getOrderedItems(items) {
+  return items
+    .slice()
+    .sort((a, b) => {
+      const aDays = a._dueMeta.days ?? 9999;
+      const bDays = b._dueMeta.days ?? 9999;
+      if (aDays !== bDays) return aDays - bDays;
+      if (normalizeText(a.priority) !== normalizeText(b.priority)) {
+        const rank = { high: 0, medium: 1, low: 2 };
+        return (rank[normalizeText(a.priority)] ?? 9) - (rank[normalizeText(b.priority)] ?? 9);
+      }
+      return String(a.title ?? "").localeCompare(String(b.title ?? ""));
+    });
+}
 
+function getTriageGroups(items) {
+  const groups = [
+    { key: "overdue", title: "Overdue", copy: "Late work that should stay at the top.", items: [] },
+    { key: "today", title: "Due today", copy: "Needs a decision or delivery today.", items: [] },
+    { key: "blocked", title: "Blocked", copy: "Work that cannot move yet.", items: [] },
+    { key: "waitingClient", title: "Waiting on client", copy: "We are waiting on input, approval, or assets.", items: [] },
+    { key: "waitingUs", title: "Waiting on us", copy: "Active work that is still moving inside the team.", items: [] },
+    { key: "later", title: "Later", copy: "Still active, but not the thing to stare at first.", items: [] },
+    { key: "done", title: "Done", copy: "Completed items kept for context.", items: [] },
+  ];
+
+  items.forEach((item) => {
+    if (isDone(item)) {
+      groups[6].items.push(item);
+      return;
+    }
+    if (item._dueMeta.bucket === "overdue") {
+      groups[0].items.push(item);
+      return;
+    }
+    if (item._dueMeta.bucket === "today") {
+      groups[1].items.push(item);
+      return;
+    }
+    if (isBlocked(item)) {
+      groups[2].items.push(item);
+      return;
+    }
+    if (isWaitingOnClient(item)) {
+      groups[3].items.push(item);
+      return;
+    }
+    if (isWaitingOnUs(item)) {
+      groups[4].items.push(item);
+      return;
+    }
+    groups[5].items.push(item);
+  });
+
+  return groups.map((group) => ({
+    ...group,
+    items: getOrderedItems(group.items),
+  })).filter((group) => group.items.length > 0);
+}
+
+function renderSummary(items) {
   const summary = {
     overdue: 0,
     today: 0,
@@ -182,11 +239,9 @@ function renderSummary(items) {
   const uniqueClients = new Set();
 
   items.forEach((item) => {
-    const due = item._dueMeta;
-
     if (item.client) uniqueClients.add(item.client);
-    if (due.bucket === "overdue" && !isDone(item)) summary.overdue += 1;
-    if (due.bucket === "today" && !isDone(item)) summary.today += 1;
+    if (item._dueMeta.bucket === "overdue" && !isDone(item)) summary.overdue += 1;
+    if (item._dueMeta.bucket === "today" && !isDone(item)) summary.today += 1;
     if (isBlocked(item)) summary.blocked += 1;
     if (isWaitingOnClient(item)) summary.waitingClient += 1;
     if (isWaitingOnUs(item)) summary.waitingUs += 1;
@@ -330,23 +385,29 @@ function renderBoard() {
     return;
   }
 
-  const upcoming = visibleItems
-    .slice()
-    .sort((a, b) => (a._dueMeta.days ?? 9999) - (b._dueMeta.days ?? 9999));
+  const groups = getTriageGroups(visibleItems);
 
   board.innerHTML = `
-    <section class="group">
-      <div class="group-head">
-        <div>
-          <h2 class="group-title">All work</h2>
-          <p class="group-copy">Base render of the live dataset. The next commit will add triage grouping and stronger hierarchy.</p>
-        </div>
-        <span class="group-count">${upcoming.length} items</span>
-      </div>
-      <div class="work-list">
-        ${upcoming.map(buildItemCard).join("")}
-      </div>
-    </section>
+    <div class="triage-grid">
+      ${groups
+        .map(
+          (group) => `
+          <section class="group triage-section">
+            <div class="triage-section-head">
+              <div>
+                <h2 class="group-title">${escapeHTML(group.title)}</h2>
+                <p class="group-copy">${escapeHTML(group.copy)}</p>
+              </div>
+              <span class="group-count">${group.items.length} items</span>
+            </div>
+            <div class="triage-card-list">
+              ${group.items.map(buildItemCard).join("")}
+            </div>
+          </section>
+        `,
+        )
+        .join("")}
+    </div>
   `;
 }
 

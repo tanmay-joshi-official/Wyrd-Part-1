@@ -391,7 +391,8 @@ h1 {
   box-shadow: var(--shadow-soft);
 }
 
-.group-head {
+.group-head,
+.triage-section-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -631,6 +632,50 @@ h1 {
   margin: 0;
   color: var(--ink-soft);
   max-width: 42ch;
+}
+
+.triage-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.triage-section {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent),
+    var(--panel);
+}
+
+.triage-card-list {
+  display: grid;
+  gap: 12px;
+}
+
+.triage-section:nth-child(1) .group-title {
+  color: var(--urgent);
+}
+
+.triage-section:nth-child(2) .group-title {
+  color: var(--accent-strong);
+}
+
+.triage-section:nth-child(3) .group-title {
+  color: var(--urgent);
+}
+
+.triage-section:nth-child(4) .group-title {
+  color: var(--warning);
+}
+
+.triage-section:nth-child(5) .group-title {
+  color: var(--success);
+}
+
+.triage-section:nth-child(6) .group-title {
+  color: var(--ink);
+}
+
+.triage-section:nth-child(7) .group-title {
+  color: var(--muted);
 }
 
 @keyframes shimmer {

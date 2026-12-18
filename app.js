@@ -205,7 +205,7 @@ function ensureShell() {
 
   document.body.innerHTML = `
     <div class="app-shell" data-shell-root>
-      <aside class="sidebar" aria-label="Navigation">
+      <aside class="sidebar" id="sidebar" aria-label="Workspace navigation" aria-hidden="true" inert>
         <div class="brand-block">
           <p class="brand-kicker">Wyrd / Ops</p>
           <div class="brand">Workspace</div>
@@ -247,6 +247,9 @@ function ensureShell() {
 
       <main class="main">
         <header class="hero">
+          <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+            <span class="hamburger-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+          </button>
           <div class="hero-copy">
             <p class="eyebrow">Production triage</p>
             <h1>All work</h1>
@@ -346,11 +349,16 @@ function ensureShell() {
         <section class="board" id="board" aria-live="polite"></section>
       </main>
     </div>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" aria-hidden="true" tabindex="-1"></button>
   `;
 }
 
 function cacheDom() {
   els = {
+    sidebar: $("#sidebar"),
+    sidebarToggle: $("#sidebar-toggle"),
+    sidebarBackdrop: $("#sidebar-backdrop"),
+    main: $("main"),
     themeToggle: $("#theme-toggle"),
     modeButtons: $all("[data-mode]"),
     subtitle: $("#subtitle"),
@@ -732,7 +740,7 @@ function renderBoard(items) {
       ${groups
         .map(
           (group) => `
-            <section class="group triage-section">
+            <section class="group triage-section" data-group="${escapeHTML(group.key)}">
               <div class="triage-section-head">
                 <div>
                   <h2 class="group-title">${escapeHTML(group.title)}</h2>
@@ -782,6 +790,24 @@ function setTheme(theme) {
   if (els.themeToggle) {
     els.themeToggle.textContent = theme === "dark" ? "Light mode" : "Dark mode";
     els.themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+  }
+}
+
+function setSidebarOpen(isOpen) {
+  if (!els.sidebar || !els.sidebarToggle) return;
+
+  document.body.classList.toggle("sidebar-open", isOpen);
+  els.sidebarToggle.setAttribute("aria-expanded", String(isOpen));
+  els.sidebarToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+  els.sidebar.setAttribute("aria-hidden", String(!isOpen));
+  els.sidebar.toggleAttribute("inert", !isOpen);
+  els.main?.toggleAttribute("inert", isOpen);
+  els.sidebarBackdrop?.setAttribute("aria-hidden", String(!isOpen));
+
+  if (isOpen) {
+    $("#view-nav .nav-btn", els.sidebar)?.focus();
+  } else {
+    els.sidebarToggle.focus();
   }
 }
 
@@ -842,12 +868,25 @@ function bindEvents() {
     setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   });
 
+  els.sidebarToggle?.addEventListener("click", () => {
+    setSidebarOpen(els.sidebarToggle.getAttribute("aria-expanded") !== "true");
+  });
+  els.sidebarBackdrop?.addEventListener("click", () => setSidebarOpen(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && els.sidebarToggle?.getAttribute("aria-expanded") === "true") {
+      setSidebarOpen(false);
+    }
+  });
+
   els.modeButtons.forEach((button) => {
     button.addEventListener("click", () => setMode(button.dataset.mode || "normal"));
   });
 
   els.viewButtons.forEach((button) => {
-    button.addEventListener("click", () => setQuickView(button.dataset.view || "all"));
+    button.addEventListener("click", () => {
+      setQuickView(button.dataset.view || "all");
+      setSidebarOpen(false);
+    });
   });
 
   els.summaryCards.forEach((card) => {
@@ -860,6 +899,7 @@ function bindEvents() {
     const button = event.target.closest("[data-client]");
     if (button && els.clientNav.contains(button)) {
       setFilter("client", button.dataset.client);
+      setSidebarOpen(false);
     }
   });
 

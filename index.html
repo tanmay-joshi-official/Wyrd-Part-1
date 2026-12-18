@@ -21,15 +21,15 @@
       <section class="nav-section">
         <p class="nav-label">Views</p>
         <div class="nav-stack" id="view-nav">
-          <button class="nav-btn is-active" type="button">
+          <button class="nav-btn is-active" type="button" data-view="all">
             <span class="nav-btn-main">All work <span class="nav-btn-count">0</span></span>
             <span class="nav-btn-sub">Everything in one place.</span>
           </button>
-          <button class="nav-btn" type="button">
+          <button class="nav-btn" type="button" data-view="overdue">
             <span class="nav-btn-main">Overdue <span class="nav-btn-count">0</span></span>
             <span class="nav-btn-sub">Items that are already late.</span>
           </button>
-          <button class="nav-btn" type="button">
+          <button class="nav-btn" type="button" data-view="today">
             <span class="nav-btn-main">Due today <span class="nav-btn-count">0</span></span>
             <span class="nav-btn-sub">Items that need attention today.</span>
           </button>
@@ -41,7 +41,7 @@
         <div class="nav-stack nav-stack-tight" id="client-nav">
           <button class="nav-btn" type="button">
             <span class="nav-btn-main">Clients <span class="nav-btn-count">0</span></span>
-            <span class="nav-btn-sub">Will fill from the data in commit 2.</span>
+            <span class="nav-btn-sub">Work by client.</span>
           </button>
         </div>
       </section>
@@ -52,7 +52,7 @@
         <div class="hero-copy">
           <p class="eyebrow">Production triage</p>
           <h1>All work</h1>
-          <p class="subtitle" id="subtitle">Workspace shell ready. Live data, grouping, and filters come next.</p>
+          <p class="subtitle" id="subtitle">Loading the starter data…</p>
         </div>
 
         <div class="hero-actions">
@@ -69,32 +69,32 @@
       </header>
 
       <section class="summary-grid" id="summary-grid" aria-label="Work summary">
-        <button class="summary-card is-actionable is-active" type="button">
+        <button class="summary-card is-actionable is-active" type="button" data-view="overdue">
           <p class="summary-label">Overdue</p>
           <span class="summary-value">0</span>
           <p class="summary-meta">Late jobs that should be surfaced first.</p>
         </button>
-        <button class="summary-card is-actionable" type="button">
+        <button class="summary-card is-actionable" type="button" data-view="today">
           <p class="summary-label">Due today</p>
           <span class="summary-value">0</span>
           <p class="summary-meta">Needs a decision or delivery today.</p>
         </button>
-        <button class="summary-card is-actionable" type="button">
+        <button class="summary-card is-actionable" type="button" data-view="blocked">
           <p class="summary-label">Blocked</p>
           <span class="summary-value">0</span>
           <p class="summary-meta">Work that cannot move yet.</p>
         </button>
-        <button class="summary-card is-actionable" type="button">
+        <button class="summary-card is-actionable" type="button" data-view="waitingClient">
           <p class="summary-label">Waiting on client</p>
           <span class="summary-value">0</span>
           <p class="summary-meta">Sitting outside the team.</p>
         </button>
-        <button class="summary-card" type="button" tabindex="-1" aria-disabled="true">
+        <button class="summary-card is-actionable" type="button" data-view="waitingUs">
           <p class="summary-label">Waiting on us</p>
           <span class="summary-value">0</span>
           <p class="summary-meta">Active work inside the team.</p>
         </button>
-        <button class="summary-card is-actionable" type="button">
+        <button class="summary-card is-actionable" type="button" data-view="done">
           <p class="summary-label">Done</p>
           <span class="summary-value">0</span>
           <p class="summary-meta">Finished items in the queue.</p>

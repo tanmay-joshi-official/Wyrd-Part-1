@@ -1,58 +1,34 @@
-# Frontend assignment: "What do I do first?"
+# Wyrd Assignment — Part 1
 
-This repo is a working copy of one screen from a production studio's work tracker: **All work**, a list of 50 jobs across 5 clients. Every item has the same visual weight, so the late and blocked work hides among the rest.
+## What this screen answers
+At 10am, the 3 questions I wanted the board to answer were:
 
-![The starting screen](docs/starting-screen.png)
+1. What is already late?
+2. What needs attention today?
+3. What is blocked or waiting on someone else?
 
-All names, clients and brands in this repo are made up.
+## What changed
+I turned the flat work list into a triage view with:
+- clear summary counts for overdue, due today, blocked, waiting on client, waiting on us, and done
+- grouped sections so late work is impossible to miss
+- working filters for search, status, priority, client, owner, and type
+- light and dark themes
+- normal, empty, and overloaded states
+- responsive behavior for laptop and mobile
 
-## Your task
+## What I removed or de-emphasized
+- the plain table-first layout
+- equal visual weight on every row
+- noisy details that do not help with first-pass triage
 
-**1. Decide what matters (in your notes).** Write down the 3 questions a person opening this screen at 10 am most wants answered.
+## What I grouped and moved
+- overdue work moved to the top
+- blocked work separated from active work
+- waiting on client separated from waiting on us
+- completed items kept at the bottom for context
 
-**2. Redesign the screen so each of those questions can be answered in under 5 seconds.** You may remove, group, hide behind a click, or reorder anything. You may not drop information the person needs.
+## Why
+This layout makes the highest-risk work visible first and reduces the time needed to understand the queue.
 
-**3. Build it here.** Change this page in place: HTML/CSS/JS, or move it to React or any framework you like. It must:
-
-- work on a laptop screen and a phone screen, in light and dark themes
-- read the real data from `data/` (filters must work on the data, not on a hard-coded mockup)
-- show three states: normal, empty (no data), and overloaded (5x the normal data)
-
-**Time:** about 5 hours in total. Take up to 5 days.
-
-**AI tools are allowed.** Add a short note on how you used them.
-
-## Run it
-
-No install needed. From this folder:
-
-```bash
-python3 -m http.server 8000
-# or: npx serve .
-```
-
-Then open http://localhost:8000. (Opening `index.html` directly won't load the data, because browsers block `fetch` from `file://`.)
-
-## The data
-
-- `data/work-items.json`: `today` (treat this as the current date) and the 50 `items`. Each has `id`, `title`, `client`, `brand`, `type`, `status` (`todo`, `in_progress`, `client_review`, `blocked`, `done`), `priority` (`low`, `normal`, `high`, `urgent`), `owners` (initials) and `due` (YYYY-MM-DD).
-- `data/people-and-clients.json`: who the initials belong to, and each client's brands.
-
-You may add fields if your design needs them; say which and why.
-
-## How to submit
-
-1. Click **Use this template** (or fork) to make your own copy, and work there. Please don't open pull requests against this repo.
-2. Commit as you go: we read your commit history to see how the design changed.
-3. Deploy it (Vercel, Netlify or GitHub Pages) and send us:
-   - the link to your repo
-   - the live link
-   - a short note (max 1 page): your 3 questions, and what you removed, grouped and moved, and why.
-
-## What we look at
-
-- **Clarity and hierarchy:** the 3 questions are answerable at a glance; late work is obvious without reading.
-- **What you cut or grouped, and why:** clear reasons tied to what the person needs.
-- **Built page quality:** the live link works on phone and laptop, with real data and both themes.
-- **States and real data:** empty and overloaded states handled well.
-- **Consistency:** the same spacing, type sizes and colours throughout.
+## AI usage
+I used AI to help structure the triage logic, refine the layout hierarchy, and draft the initial implementation plan. I reviewed and adjusted the final code manually.

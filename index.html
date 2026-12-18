@@ -6,52 +6,165 @@
   <title>All work · Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">Workspace</div>
-    <nav>
-      <p class="nav-label">Production</p>
-      <a class="nav-link is-active" href="#">All work</a>
-      <a class="nav-link" href="#">Shoots</a>
-      <a class="nav-link" href="#">Post</a>
-      <a class="nav-link" href="#">Deliveries</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand-block">
+        <p class="brand-kicker">Wyrd / Ops</p>
+        <div class="brand">Workspace</div>
+        <p class="brand-copy">Production triage for teams shipping creative work.</p>
+      </div>
 
-      <p class="nav-label">Clients</p>
-      <div id="client-links"></div>
+      <section class="nav-section">
+        <p class="nav-label">Views</p>
+        <div class="nav-stack" id="view-nav">
+          <button class="nav-btn is-active" type="button">
+            <span class="nav-btn-main">All work <span class="nav-btn-count">0</span></span>
+            <span class="nav-btn-sub">Everything in one place.</span>
+          </button>
+          <button class="nav-btn" type="button">
+            <span class="nav-btn-main">Overdue <span class="nav-btn-count">0</span></span>
+            <span class="nav-btn-sub">Items that are already late.</span>
+          </button>
+          <button class="nav-btn" type="button">
+            <span class="nav-btn-main">Due today <span class="nav-btn-count">0</span></span>
+            <span class="nav-btn-sub">Items that need attention today.</span>
+          </button>
+        </div>
+      </section>
 
-      <p class="nav-label">Internal</p>
-      <a class="nav-link" href="#">Admin</a>
-      <a class="nav-link" href="#">Hiring</a>
-    </nav>
-  </aside>
+      <section class="nav-section">
+        <p class="nav-label">Clients</p>
+        <div class="nav-stack nav-stack-tight" id="client-nav">
+          <button class="nav-btn" type="button">
+            <span class="nav-btn-main">Clients <span class="nav-btn-count">0</span></span>
+            <span class="nav-btn-sub">Will fill from the data in commit 2.</span>
+          </button>
+        </div>
+      </section>
+    </aside>
 
-  <main class="main">
-    <header class="page-head">
-      <p class="eyebrow">Production</p>
-      <h1>All work</h1>
-      <p class="subtitle" id="subtitle"></p>
-    </header>
+    <main class="main">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Production triage</p>
+          <h1>All work</h1>
+          <p class="subtitle" id="subtitle">Workspace shell ready. Live data, grouping, and filters come next.</p>
+        </div>
 
-    <table class="work-table">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Title</th>
-          <th>Client</th>
-          <th>Brand</th>
-          <th>Type</th>
-          <th>Status</th>
-          <th>Priority</th>
-          <th>Owners</th>
-          <th>Due</th>
-        </tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </main>
+        <div class="hero-actions">
+          <div class="mode-switch" role="tablist" aria-label="Dataset state">
+            <button class="mode-btn is-active" type="button" data-mode="normal">Normal</button>
+            <button class="mode-btn" type="button" data-mode="empty">Empty</button>
+            <button class="mode-btn" type="button" data-mode="overloaded">5× load</button>
+          </div>
+
+          <button class="theme-btn" id="theme-toggle" type="button" aria-pressed="false">
+            Dark mode
+          </button>
+        </div>
+      </header>
+
+      <section class="summary-grid" id="summary-grid" aria-label="Work summary">
+        <button class="summary-card is-actionable is-active" type="button">
+          <p class="summary-label">Overdue</p>
+          <span class="summary-value">0</span>
+          <p class="summary-meta">Late jobs that should be surfaced first.</p>
+        </button>
+        <button class="summary-card is-actionable" type="button">
+          <p class="summary-label">Due today</p>
+          <span class="summary-value">0</span>
+          <p class="summary-meta">Needs a decision or delivery today.</p>
+        </button>
+        <button class="summary-card is-actionable" type="button">
+          <p class="summary-label">Blocked</p>
+          <span class="summary-value">0</span>
+          <p class="summary-meta">Work that cannot move yet.</p>
+        </button>
+        <button class="summary-card is-actionable" type="button">
+          <p class="summary-label">Waiting on client</p>
+          <span class="summary-value">0</span>
+          <p class="summary-meta">Sitting outside the team.</p>
+        </button>
+        <button class="summary-card" type="button" tabindex="-1" aria-disabled="true">
+          <p class="summary-label">Waiting on us</p>
+          <span class="summary-value">0</span>
+          <p class="summary-meta">Active work inside the team.</p>
+        </button>
+        <button class="summary-card is-actionable" type="button">
+          <p class="summary-label">Done</p>
+          <span class="summary-value">0</span>
+          <p class="summary-meta">Finished items in the queue.</p>
+        </button>
+      </section>
+
+      <section class="filters" aria-label="Filters">
+        <label class="field field-search">
+          <span>Search</span>
+          <input id="search" type="search" placeholder="Search title, client, brand, owner…" autocomplete="off">
+        </label>
+
+        <label class="field">
+          <span>Status</span>
+          <select id="status-filter">
+            <option value="all">All statuses</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Priority</span>
+          <select id="priority-filter">
+            <option value="all">All priorities</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Client</span>
+          <select id="client-filter">
+            <option value="all">All clients</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Owner</span>
+          <select id="owner-filter">
+            <option value="all">All owners</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Type</span>
+          <select id="type-filter">
+            <option value="all">All types</option>
+          </select>
+        </label>
+
+        <button class="reset-btn" id="reset-filters" type="button">Clear filters</button>
+      </section>
+
+      <section class="board" id="board" aria-live="polite">
+        <section class="group">
+          <div class="group-head">
+            <div>
+              <h2 class="group-title">Workspace shell</h2>
+              <p class="group-copy">This view is intentionally lightweight. The next commit wires in live data and triage logic.</p>
+            </div>
+            <span class="group-count">0</span>
+          </div>
+
+          <div class="shell-grid">
+            <article class="shell-card"></article>
+            <article class="shell-card"></article>
+            <article class="shell-card"></article>
+            <article class="shell-card"></article>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

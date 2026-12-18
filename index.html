@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>All work · Workspace</title>
+  <title>Morning triage · Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -53,8 +53,8 @@
           <span class="hamburger-icon" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>
         <div class="hero-copy">
-          <p class="eyebrow">Production triage</p>
-          <h1>All work</h1>
+          <p class="eyebrow">Daily production review</p>
+          <h1>Morning triage</h1>
           <p class="subtitle" id="subtitle">Loading the starter data…</p>
         </div>
 
@@ -72,80 +72,88 @@
       </header>
 
       <section class="summary-grid" id="summary-grid" aria-label="Work summary">
-        <button class="summary-card is-actionable is-active" type="button" data-view="overdue">
-          <p class="summary-label">Overdue</p>
-          <span class="summary-value">0</span>
-          <p class="summary-meta">Late jobs that should be surfaced first.</p>
-        </button>
-        <button class="summary-card is-actionable" type="button" data-view="today">
-          <p class="summary-label">Due today</p>
-          <span class="summary-value">0</span>
-          <p class="summary-meta">Needs a decision or delivery today.</p>
-        </button>
-        <button class="summary-card is-actionable" type="button" data-view="blocked">
-          <p class="summary-label">Blocked</p>
-          <span class="summary-value">0</span>
-          <p class="summary-meta">Work that cannot move yet.</p>
-        </button>
-        <button class="summary-card is-actionable" type="button" data-view="waitingClient">
-          <p class="summary-label">Waiting on client</p>
-          <span class="summary-value">0</span>
-          <p class="summary-meta">Sitting outside the team.</p>
-        </button>
-        <button class="summary-card is-actionable" type="button" data-view="waitingUs">
-          <p class="summary-label">Waiting on us</p>
-          <span class="summary-value">0</span>
-          <p class="summary-meta">Active work inside the team.</p>
-        </button>
-        <button class="summary-card is-actionable" type="button" data-view="done">
-          <p class="summary-label">Done</p>
-          <span class="summary-value">0</span>
-          <p class="summary-meta">Finished items in the queue.</p>
-        </button>
+        <div class="summary-focus">
+          <p class="summary-group-label">Needs attention first</p>
+          <button class="summary-card is-actionable is-active" type="button" data-view="overdue">
+            <p class="summary-label">Overdue</p>
+            <span class="summary-value">0</span>
+            <p class="summary-meta">Past the deadline</p>
+          </button>
+          <button class="summary-card is-actionable" type="button" data-view="today">
+            <p class="summary-label">Due today</p>
+            <span class="summary-value">0</span>
+            <p class="summary-meta">Decisions or delivery due today</p>
+          </button>
+        </div>
+        <div class="summary-secondary">
+          <p class="summary-group-label">Queue health</p>
+          <button class="summary-card is-actionable" type="button" data-view="blocked">
+            <p class="summary-label">Blocked</p>
+            <span class="summary-value">0</span>
+            <p class="summary-meta">Cannot progress</p>
+          </button>
+          <button class="summary-card is-actionable" type="button" data-view="waitingClient">
+            <p class="summary-label">Waiting on client</p>
+            <span class="summary-value">0</span>
+            <p class="summary-meta">Needs external input</p>
+          </button>
+          <button class="summary-card is-actionable" type="button" data-view="waitingUs">
+            <p class="summary-label">Waiting on us</p>
+            <span class="summary-value">0</span>
+            <p class="summary-meta">Owned by the team</p>
+          </button>
+          <button class="summary-card is-actionable" type="button" data-view="done">
+            <p class="summary-label">Done</p>
+            <span class="summary-value">0</span>
+            <p class="summary-meta">Completed</p>
+          </button>
+        </div>
       </section>
 
       <section class="filters" aria-label="Filters">
-        <label class="field field-search">
-          <span>Search</span>
-          <input id="search" type="search" placeholder="Search title, client, brand, owner…" autocomplete="off">
-        </label>
-
-        <label class="field">
-          <span>Status</span>
-          <select id="status-filter">
-            <option value="all">All statuses</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span>Priority</span>
-          <select id="priority-filter">
-            <option value="all">All priorities</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span>Client</span>
-          <select id="client-filter">
-            <option value="all">All clients</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span>Owner</span>
-          <select id="owner-filter">
-            <option value="all">All owners</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span>Type</span>
-          <select id="type-filter">
-            <option value="all">All types</option>
-          </select>
-        </label>
-
-        <button class="reset-btn" id="reset-filters" type="button">Clear filters</button>
+        <div class="filter-toolbar">
+          <label class="field field-search">
+            <span>Search the queue</span>
+            <input id="search" type="search" placeholder="Title, client, brand, owner…" autocomplete="off">
+          </label>
+          <button class="filters-toggle" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-options">
+            <span>Filters</span>
+            <span class="filter-count" id="active-filter-count">0</span>
+          </button>
+          <button class="reset-btn" id="reset-filters" type="button">Clear</button>
+        </div>
+        <div class="filter-options" id="filter-options" hidden>
+          <label class="field">
+            <span>Status</span>
+            <select id="status-filter">
+              <option value="all">All statuses</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Priority</span>
+            <select id="priority-filter">
+              <option value="all">All priorities</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Client</span>
+            <select id="client-filter">
+              <option value="all">All clients</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Owner</span>
+            <select id="owner-filter">
+              <option value="all">All owners</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Type</span>
+            <select id="type-filter">
+              <option value="all">All types</option>
+            </select>
+          </label>
+        </div>
       </section>
 
       <section class="board" id="board" aria-live="polite">

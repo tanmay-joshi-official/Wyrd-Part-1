@@ -16,7 +16,7 @@ const PRIORITY_LABELS = {
   low: "Low",
 };
 const MODE_COPY = {
-  normal: "Live work from the starter data.",
+  normal: "Start with late work, then handle today's deadlines and blockers.",
   empty: "Empty state preview.",
   overloaded: "5× load preview.",
 };
@@ -251,8 +251,8 @@ function ensureShell() {
             <span class="hamburger-icon" aria-hidden="true"><span></span><span></span><span></span></span>
           </button>
           <div class="hero-copy">
-            <p class="eyebrow">Production triage</p>
-            <h1>All work</h1>
+            <p class="eyebrow">Daily production review</p>
+            <h1>Morning triage</h1>
             <p class="subtitle" id="subtitle">Workspace shell ready.</p>
           </div>
 
@@ -270,80 +270,88 @@ function ensureShell() {
         </header>
 
         <section class="summary-grid" id="summary-grid" aria-label="Work summary">
-          <button class="summary-card is-actionable is-active" type="button" data-view="overdue">
-            <p class="summary-label">Overdue</p>
-            <span class="summary-value">0</span>
-            <p class="summary-meta">Late jobs that should be surfaced first.</p>
-          </button>
-          <button class="summary-card is-actionable" type="button" data-view="today">
-            <p class="summary-label">Due today</p>
-            <span class="summary-value">0</span>
-            <p class="summary-meta">Needs a decision or delivery today.</p>
-          </button>
-          <button class="summary-card is-actionable" type="button" data-view="blocked">
-            <p class="summary-label">Blocked</p>
-            <span class="summary-value">0</span>
-            <p class="summary-meta">Work that cannot move yet.</p>
-          </button>
-          <button class="summary-card is-actionable" type="button" data-view="waitingClient">
-            <p class="summary-label">Waiting on client</p>
-            <span class="summary-value">0</span>
-            <p class="summary-meta">Sitting outside the team.</p>
-          </button>
-          <button class="summary-card is-actionable" type="button" data-view="waitingUs">
-            <p class="summary-label">Waiting on us</p>
-            <span class="summary-value">0</span>
-            <p class="summary-meta">Active work inside the team.</p>
-          </button>
-          <button class="summary-card is-actionable" type="button" data-view="done">
-            <p class="summary-label">Done</p>
-            <span class="summary-value">0</span>
-            <p class="summary-meta">Finished items in the queue.</p>
-          </button>
+          <div class="summary-focus">
+            <p class="summary-group-label">Needs attention first</p>
+            <button class="summary-card is-actionable is-active" type="button" data-view="overdue">
+              <p class="summary-label">Overdue</p>
+              <span class="summary-value">0</span>
+              <p class="summary-meta">Past the deadline</p>
+            </button>
+            <button class="summary-card is-actionable" type="button" data-view="today">
+              <p class="summary-label">Due today</p>
+              <span class="summary-value">0</span>
+              <p class="summary-meta">Decisions or delivery due today</p>
+            </button>
+          </div>
+          <div class="summary-secondary">
+            <p class="summary-group-label">Queue health</p>
+            <button class="summary-card is-actionable" type="button" data-view="blocked">
+              <p class="summary-label">Blocked</p>
+              <span class="summary-value">0</span>
+              <p class="summary-meta">Cannot progress</p>
+            </button>
+            <button class="summary-card is-actionable" type="button" data-view="waitingClient">
+              <p class="summary-label">Waiting on client</p>
+              <span class="summary-value">0</span>
+              <p class="summary-meta">Needs external input</p>
+            </button>
+            <button class="summary-card is-actionable" type="button" data-view="waitingUs">
+              <p class="summary-label">Waiting on us</p>
+              <span class="summary-value">0</span>
+              <p class="summary-meta">Owned by the team</p>
+            </button>
+            <button class="summary-card is-actionable" type="button" data-view="done">
+              <p class="summary-label">Done</p>
+              <span class="summary-value">0</span>
+              <p class="summary-meta">Completed</p>
+            </button>
+          </div>
         </section>
 
         <section class="filters" aria-label="Filters">
-          <label class="field field-search">
-            <span>Search</span>
-            <input id="search" type="search" placeholder="Search title, client, brand, owner…" autocomplete="off">
-          </label>
-
-          <label class="field">
-            <span>Status</span>
-            <select id="status-filter">
-              <option value="all">All statuses</option>
-            </select>
-          </label>
-
-          <label class="field">
-            <span>Priority</span>
-            <select id="priority-filter">
-              <option value="all">All priorities</option>
-            </select>
-          </label>
-
-          <label class="field">
-            <span>Client</span>
-            <select id="client-filter">
-              <option value="all">All clients</option>
-            </select>
-          </label>
-
-          <label class="field">
-            <span>Owner</span>
-            <select id="owner-filter">
-              <option value="all">All owners</option>
-            </select>
-          </label>
-
-          <label class="field">
-            <span>Type</span>
-            <select id="type-filter">
-              <option value="all">All types</option>
-            </select>
-          </label>
-
-          <button class="reset-btn" id="reset-filters" type="button">Clear filters</button>
+          <div class="filter-toolbar">
+            <label class="field field-search">
+              <span>Search the queue</span>
+              <input id="search" type="search" placeholder="Title, client, brand, owner…" autocomplete="off">
+            </label>
+            <button class="filters-toggle" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-options">
+              <span>Filters</span>
+              <span class="filter-count" id="active-filter-count">0</span>
+            </button>
+            <button class="reset-btn" id="reset-filters" type="button">Clear</button>
+          </div>
+          <div class="filter-options" id="filter-options" hidden>
+            <label class="field">
+              <span>Status</span>
+              <select id="status-filter">
+                <option value="all">All statuses</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Priority</span>
+              <select id="priority-filter">
+                <option value="all">All priorities</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Client</span>
+              <select id="client-filter">
+                <option value="all">All clients</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Owner</span>
+              <select id="owner-filter">
+                <option value="all">All owners</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Type</span>
+              <select id="type-filter">
+                <option value="all">All types</option>
+              </select>
+            </label>
+          </div>
         </section>
 
         <section class="board" id="board" aria-live="polite"></section>
@@ -368,6 +376,9 @@ function cacheDom() {
     viewNavCounts: $all("#view-nav .nav-btn-count"),
     clientNav: $("#client-nav"),
     searchInput: $("#search"),
+    filtersToggle: $("#filters-toggle"),
+    filterOptions: $("#filter-options"),
+    activeFilterCount: $("#active-filter-count"),
     statusFilter: $("#status-filter"),
     priorityFilter: $("#priority-filter"),
     clientFilter: $("#client-filter"),
@@ -723,7 +734,7 @@ function renderBoard(items) {
             <h2 class="group-title">Overloaded queue</h2>
             <p class="group-copy">The data below is repeated 5× to stress the layout.</p>
           </div>
-          <span class="group-count">${items.length} items</span>
+          <span class="group-count">${items.length} ${items.length === 1 ? "item" : "items"}</span>
         </div>
         <div class="work-list work-list-overloaded">
           ${items.map(renderItemCard).join("")}
@@ -746,7 +757,7 @@ function renderBoard(items) {
                   <h2 class="group-title">${escapeHTML(group.title)}</h2>
                   <p class="group-copy">${escapeHTML(group.copy)}</p>
                 </div>
-                <span class="group-count">${group.items.length} items</span>
+                <span class="group-count">${group.items.length} ${group.items.length === 1 ? "item" : "items"}</span>
               </div>
               <div class="triage-card-list">
                 ${group.items.map(renderItemCard).join("")}
@@ -771,6 +782,16 @@ function syncQuickViewUI() {
   });
 }
 
+function syncFilterUI() {
+  const activeCount = Object.values(state.filters)
+    .filter((value) => value !== "all" && String(value).trim()).length;
+
+  if (els.activeFilterCount) {
+    els.activeFilterCount.textContent = String(activeCount);
+  }
+  els.filtersToggle?.classList.toggle("has-filters", activeCount > 0);
+}
+
 function renderAll() {
   const visible = getVisibleItems();
   const matchingFilters = applyFilters(visible, false);
@@ -781,6 +802,7 @@ function renderAll() {
   renderSummary(matchingFilters);
   renderBoard(filtered);
   syncQuickViewUI();
+  syncFilterUI();
 }
 
 function setTheme(theme) {
@@ -818,7 +840,9 @@ function setMode(mode) {
   });
   document.body.dataset.mode = mode;
   if (els.subtitle) {
-    els.subtitle.textContent = MODE_COPY[mode] || MODE_COPY.normal;
+    els.subtitle.textContent = mode === "normal" && state.loaded
+      ? `${state.items.length} jobs across ${state.clientList.length} clients. Start with overdue, then today's deadlines.`
+      : MODE_COPY[mode] || MODE_COPY.normal;
   }
   renderAll();
 }
@@ -872,6 +896,11 @@ function bindEvents() {
     setSidebarOpen(els.sidebarToggle.getAttribute("aria-expanded") !== "true");
   });
   els.sidebarBackdrop?.addEventListener("click", () => setSidebarOpen(false));
+  els.filtersToggle?.addEventListener("click", () => {
+    const isOpen = els.filtersToggle.getAttribute("aria-expanded") !== "true";
+    els.filtersToggle.setAttribute("aria-expanded", String(isOpen));
+    if (els.filterOptions) els.filterOptions.hidden = !isOpen;
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && els.sidebarToggle?.getAttribute("aria-expanded") === "true") {
       setSidebarOpen(false);

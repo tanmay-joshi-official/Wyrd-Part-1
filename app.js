@@ -1,39 +1,372 @@
 "use strict";
 
 const THEME_KEY = "wyrd-theme";
+const MODE_COPY = {
+  normal: "Live work from the starter data.",
+  empty: "Empty state preview.",
+  overloaded: "5× load preview.",
+};
+
 const root = document.documentElement;
+const body = document.body;
+
 const themeToggle = document.getElementById("theme-toggle");
 const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
 const subtitle = document.getElementById("subtitle");
+const board = document.getElementById("board");
+const summaryCards = Array.from(document.querySelectorAll(".summary-card"));
+const viewNavCounts = Array.from(document.querySelectorAll("#view-nav .nav-btn-count"));
+const clientNavCount = document.querySelector("#client-nav .nav-btn-count");
+const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
 
-const MODE_COPY = {
-  normal: "Workspace shell ready. Live data, grouping, and filters come next.",
-  empty: "Empty state preview. The next commit will wire in the real data model.",
-  overloaded: "5× load preview. The next commit will stress the layout with live work items.",
+const state = {
+  theme: "light",
+  mode: "normal",
+  peopleByInitial: {},
+  clientById: {},
+  items: [],
+  loaded: false,
 };
 
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function formatDate(value) {
+  if (!value) return "No due date";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+  }).format(date);
+}
+
+function formatLongDate(value) {
+  if (!value) return "No due date";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function normalizeText(value) {
+  return String(value ?? "").toLowerCase().trim();
+}
+
+function getOwnerLabel(initial) {
+  if (!initial) return "Unassigned";
+  return state.peopleByInitial[initial] || initial;
+}
+
+function getClientLabel(clientId) {
+  if (!clientId) return "Unknown client";
+  return state.clientById[clientId] || clientId;
+}
+
+function isDone(item) {
+  return normalizeText(item.status).includes("done") || normalizeText(item.status).includes("complete");
+}
+
+function isBlocked(item) {
+  const s = normalizeText(item.status);
+  return s.includes("blocked") || s.includes("stuck") || s.includes("hold");
+}
+
+function isWaitingOnClient(item) {
+  const s = normalizeText(item.status);
+  return s.includes("client") || s.includes("feedback") || s.includes("review");
+}
+
+function isWaitingOnUs(item) {
+  const s = normalizeText(item.status);
+  return !isDone(item) && !isWaitingOnClient(item) && !isBlocked(item);
+}
+
+function getDueMeta(item, todayMidnight) {
+  if (!item.due) {
+    return { bucket: "no-date", label: "No due date", days: null };
+  }
+
+  const dueDate = new Date(item.due);
+  if (Number.isNaN(dueDate.getTime())) {
+    return { bucket: "invalid", label: String(item.due), days: null };
+  }
+
+  const dueMidnight = new Date(dueDate);
+  dueMidnight.setHours(0, 0, 0, 0);
+
+  const diffDays = Math.round((dueMidnight - todayMidnight) / 86400000);
+
+  if (diffDays < 0) return { bucket: "overdue", label: `${Math.abs(diffDays)}d overdue`, days: diffDays };
+  if (diffDays === 0) return { bucket: "today", label: "Due today", days: diffDays };
+  if (diffDays === 1) return { bucket: "tomorrow", label: "Due tomorrow", days: diffDays };
+  if (diffDays <= 7) return { bucket: "soon", label: `Due in ${diffDays}d`, days: diffDays };
+  return { bucket: "later", label: `Due in ${diffDays}d`, days: diffDays };
+}
+
+function prepareItems(rawItems, today) {
+  const todayMidnight = new Date(today);
+  todayMidnight.setHours(0, 0, 0, 0);
+
+  return rawItems.map((item, index) => {
+    const dueMeta = getDueMeta(item, todayMidnight);
+
+    return {
+      ...item,
+      _id: item.id ?? `item-${index}`,
+      _owners: Array.isArray(item.owners) ? item.owners : [],
+      _dueMeta: dueMeta,
+      _clientLabel: getClientLabel(item.client),
+      _priority: normalizeText(item.priority),
+      _status: normalizeText(item.status),
+      _type: normalizeText(item.type),
+      _searchBlob: [
+        item.title,
+        item.client,
+        getClientLabel(item.client),
+        item.brand,
+        item.type,
+        item.status,
+        item.priority,
+        ...(Array.isArray(item.owners) ? item.owners.map(getOwnerLabel) : []),
+      ]
+        .join(" ")
+        .toLowerCase(),
+    };
+  });
+}
+
+function getVisibleItems() {
+  if (!state.loaded) return [];
+
+  if (state.mode === "empty") return [];
+
+  if (state.mode === "overloaded") {
+    const overloaded = [];
+    for (let i = 0; i < 5; i += 1) {
+      overloaded.push(
+        ...state.items.map((item, index) => ({
+          ...item,
+          _id: `${item._id}-x${i}-${index}`,
+        })),
+      );
+    }
+    return overloaded;
+  }
+
+  return state.items;
+}
+
+function renderSummary(items) {
+  const todayMidnight = new Date();
+  todayMidnight.setHours(0, 0, 0, 0);
+
+  const summary = {
+    overdue: 0,
+    today: 0,
+    blocked: 0,
+    waitingClient: 0,
+    waitingUs: 0,
+    done: 0,
+  };
+
+  const uniqueClients = new Set();
+
+  items.forEach((item) => {
+    const due = item._dueMeta;
+
+    if (item.client) uniqueClients.add(item.client);
+    if (due.bucket === "overdue" && !isDone(item)) summary.overdue += 1;
+    if (due.bucket === "today" && !isDone(item)) summary.today += 1;
+    if (isBlocked(item)) summary.blocked += 1;
+    if (isWaitingOnClient(item)) summary.waitingClient += 1;
+    if (isWaitingOnUs(item)) summary.waitingUs += 1;
+    if (isDone(item)) summary.done += 1;
+  });
+
+  const values = [
+    summary.overdue,
+    summary.today,
+    summary.blocked,
+    summary.waitingClient,
+    summary.waitingUs,
+    summary.done,
+  ];
+
+  summaryCards.forEach((card, index) => {
+    const valueEl = card.querySelector(".summary-value");
+    if (valueEl) valueEl.textContent = String(values[index] ?? 0);
+  });
+
+  if (viewNavCounts[0]) viewNavCounts[0].textContent = String(items.length);
+  if (viewNavCounts[1]) viewNavCounts[1].textContent = String(summary.overdue);
+  if (viewNavCounts[2]) viewNavCounts[2].textContent = String(summary.today);
+  if (clientNavCount) clientNavCount.textContent = String(uniqueClients.size);
+}
+
+function priorityTone(priority) {
+  const p = normalizeText(priority);
+  if (p.includes("high")) return "urgent";
+  if (p.includes("medium")) return "warning";
+  return "success";
+}
+
+function buildItemCard(item) {
+  const ownerLabels = item._owners.length
+    ? item._owners.map((owner) => `<span class="owner-chip">${escapeHTML(getOwnerLabel(owner))}</span>`).join("")
+    : `<span class="owner-chip is-empty">Unassigned</span>`;
+
+  const statusTone = isDone(item)
+    ? "done"
+    : isBlocked(item)
+      ? "blocked"
+      : isWaitingOnClient(item)
+        ? "client"
+        : "active";
+
+  return `
+    <article class="work-card">
+      <div class="work-card-top">
+        <div class="work-card-main">
+          <p class="work-brand">${escapeHTML(item._clientLabel)}</p>
+          <h3 class="work-title">${escapeHTML(item.title ?? "Untitled item")}</h3>
+          <p class="work-subtitle">${escapeHTML(item.brand ?? "")}</p>
+        </div>
+
+        <div class="work-meta">
+          <span class="pill pill-${statusTone}">${escapeHTML(item.status ?? "Unknown")}</span>
+          <span class="pill pill-${priorityTone(item.priority)}">${escapeHTML(item.priority ?? "No priority")}</span>
+        </div>
+      </div>
+
+      <div class="work-grid">
+        <div class="work-field">
+          <span>Type</span>
+          <strong>${escapeHTML(item.type ?? "—")}</strong>
+        </div>
+        <div class="work-field">
+          <span>Due</span>
+          <strong>${escapeHTML(formatDate(item.due))}</strong>
+        </div>
+        <div class="work-field">
+          <span>Due status</span>
+          <strong>${escapeHTML(item._dueMeta.label)}</strong>
+        </div>
+        <div class="work-field work-field-wide">
+          <span>Owners</span>
+          <div class="owner-row">${ownerLabels}</div>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderBoard() {
+  const visibleItems = getVisibleItems();
+
+  if (!state.loaded) {
+    board.innerHTML = `
+      <section class="group">
+        <div class="group-head">
+          <div>
+            <h2 class="group-title">Loading workspace…</h2>
+            <p class="group-copy">Fetching the starter data and preparing the board.</p>
+          </div>
+        </div>
+        <div class="loading-skeleton-grid">
+          <div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div>
+        </div>
+      </section>
+    `;
+    return;
+  }
+
+  if (state.mode === "empty") {
+    board.innerHTML = `
+      <section class="group">
+        <div class="group-head">
+          <div>
+            <h2 class="group-title">Nothing to show</h2>
+            <p class="group-copy">This is the empty-state preview. Switch back to normal to see live items.</p>
+          </div>
+        </div>
+        <div class="empty-state">
+          <div class="empty-emoji">○</div>
+          <h3>No active work matches this view.</h3>
+          <p>Try changing the dataset mode or the filters in the next commit.</p>
+        </div>
+      </section>
+    `;
+    return;
+  }
+
+  if (state.mode === "overloaded") {
+    board.innerHTML = `
+      <section class="group">
+        <div class="group-head">
+          <div>
+            <h2 class="group-title">Overloaded queue</h2>
+            <p class="group-copy">The data below is repeated 5× to stress the layout.</p>
+          </div>
+          <span class="group-count">${visibleItems.length} items</span>
+        </div>
+        <div class="work-list work-list-overloaded">
+          ${visibleItems.map(buildItemCard).join("")}
+        </div>
+      </section>
+    `;
+    return;
+  }
+
+  const upcoming = visibleItems
+    .slice()
+    .sort((a, b) => (a._dueMeta.days ?? 9999) - (b._dueMeta.days ?? 9999));
+
+  board.innerHTML = `
+    <section class="group">
+      <div class="group-head">
+        <div>
+          <h2 class="group-title">All work</h2>
+          <p class="group-copy">Base render of the live dataset. The next commit will add triage grouping and stronger hierarchy.</p>
+        </div>
+        <span class="group-count">${upcoming.length} items</span>
+      </div>
+      <div class="work-list">
+        ${upcoming.map(buildItemCard).join("")}
+      </div>
+    </section>
+  `;
+}
+
 function setTheme(theme) {
+  state.theme = theme;
   root.dataset.theme = theme;
   localStorage.setItem(THEME_KEY, theme);
-  const isDark = theme === "dark";
-  themeToggle.textContent = isDark ? "Light mode" : "Dark mode";
-  themeToggle.setAttribute("aria-pressed", String(isDark));
+  themeToggle.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
 }
 
 function setMode(mode) {
+  state.mode = mode;
   modeButtons.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.mode === mode);
   });
-  document.body.dataset.mode = mode;
-  if (subtitle) {
-    subtitle.textContent = MODE_COPY[mode] || MODE_COPY.normal;
-  }
-}
-
-function initTheme() {
-  const storedTheme = localStorage.getItem(THEME_KEY);
-  const preferredDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  setTheme(storedTheme || (preferredDark ? "dark" : "light"));
+  body.dataset.mode = mode;
+  if (subtitle) subtitle.textContent = MODE_COPY[mode] || MODE_COPY.normal;
+  renderSummary(getVisibleItems());
+  renderBoard();
 }
 
 function bindEvents() {
@@ -44,8 +377,73 @@ function bindEvents() {
   modeButtons.forEach((button) => {
     button.addEventListener("click", () => setMode(button.dataset.mode));
   });
+
+  navButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      navButtons.forEach((btn) => btn.classList.remove("is-active"));
+      button.classList.add("is-active");
+    });
+  });
 }
 
-initTheme();
-bindEvents();
-setMode("normal");
+async function loadData() {
+  const [workItemsResponse, peopleResponse] = await Promise.all([
+    fetch("data/work-items.json"),
+    fetch("data/people-and-clients.json"),
+  ]);
+
+  if (!workItemsResponse.ok) {
+    throw new Error(`Could not load data/work-items.json (${workItemsResponse.status})`);
+  }
+
+  if (!peopleResponse.ok) {
+    throw new Error(`Could not load data/people-and-clients.json (${peopleResponse.status})`);
+  }
+
+  const [workItems, peopleData] = await Promise.all([
+    workItemsResponse.json(),
+    peopleResponse.json(),
+  ]);
+
+  const people = peopleData?.people || {};
+  const clients = peopleData?.clients || {};
+
+  state.peopleByInitial = people;
+  state.clientById = clients;
+  state.items = prepareItems(Array.isArray(workItems) ? workItems : [], peopleData?.today || new Date().toISOString().slice(0, 10));
+  state.loaded = true;
+}
+
+async function init() {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  setTheme(savedTheme || (prefersDark ? "dark" : "light"));
+  bindEvents();
+
+  try {
+    await loadData();
+  } catch (error) {
+    console.error(error);
+    board.innerHTML = `
+      <section class="group">
+        <div class="group-head">
+          <div>
+            <h2 class="group-title">Could not load data</h2>
+            <p class="group-copy">Run the project from a local server so fetch can read the JSON files.</p>
+          </div>
+        </div>
+        <div class="empty-state">
+          <div class="empty-emoji">!</div>
+          <h3>Data load failed</h3>
+          <p>${escapeHTML(error.message)}</p>
+        </div>
+      </section>
+    `;
+    return;
+  }
+
+  renderSummary(state.items);
+  setMode("normal");
+}
+
+init();

@@ -6,6 +6,8 @@ const MODE_COPY = {
   empty: "Empty state preview.",
   overloaded: "5× load preview.",
 };
+const SUMMARY_VIEW_KEYS = ["overdue", "today", "blocked", "waitingClient", "waitingUs", "done"];
+const VIEW_BUTTON_KEYS = ["all", "overdue", "today"];
 
 const root = document.documentElement;
 const body = document.body;
@@ -19,13 +21,30 @@ const viewNavCounts = Array.from(document.querySelectorAll("#view-nav .nav-btn-c
 const clientNavCount = document.querySelector("#client-nav .nav-btn-count");
 const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
 
+const searchInput = document.getElementById("search");
+const statusFilter = document.getElementById("status-filter");
+const priorityFilter = document.getElementById("priority-filter");
+const clientFilter = document.getElementById("client-filter");
+const ownerFilter = document.getElementById("owner-filter");
+const typeFilter = document.getElementById("type-filter");
+const resetFiltersBtn = document.getElementById("reset-filters");
+
 const state = {
   theme: "light",
   mode: "normal",
+  quickView: "all",
   peopleByInitial: {},
   clientById: {},
   items: [],
   loaded: false,
+  filters: {
+    search: "",
+    status: "all",
+    priority: "all",
+    client: "all",
+    owner: "all",
+    type: "all",
+  },
 };
 
 function escapeHTML(value) {
@@ -44,17 +63,6 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("en-IN", {
     day: "2-digit",
     month: "short",
-  }).format(date);
-}
-
-function formatLongDate(value) {
-  if (!value) return "No due date";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
   }).format(date);
 }
 
@@ -166,6 +174,61 @@ function getVisibleItems() {
   return state.items;
 }
 
+function matchesQuickView(item, view) {
+  switch (view) {
+    case "overdue":
+      return item._dueMeta.bucket === "overdue" && !isDone(item);
+    case "today":
+      return item._dueMeta.bucket === "today" && !isDone(item);
+    case "blocked":
+      return isBlocked(item);
+    case "waitingClient":
+      return isWaitingOnClient(item);
+    case "waitingUs":
+      return isWaitingOnUs(item);
+    case "done":
+      return isDone(item);
+    default:
+      return true;
+  }
+}
+
+function applyFilters(items) {
+  const search = normalizeText(state.filters.search);
+
+  return items.filter((item) => {
+    if (state.quickView !== "all" && !matchesQuickView(item, state.quickView)) {
+      return false;
+    }
+
+    if (search && !item._searchBlob.includes(search)) {
+      return false;
+    }
+
+    if (state.filters.status !== "all" && normalizeText(item.status) !== state.filters.status) {
+      return false;
+    }
+
+    if (state.filters.priority !== "all" && normalizeText(item.priority) !== state.filters.priority) {
+      return false;
+    }
+
+    if (state.filters.client !== "all" && item.client !== state.filters.client) {
+      return false;
+    }
+
+    if (state.filters.owner !== "all" && !item._owners.includes(state.filters.owner)) {
+      return false;
+    }
+
+    if (state.filters.type !== "all" && normalizeText(item.type) !== state.filters.type) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
 function getOrderedItems(items) {
   return items
     .slice()
@@ -220,10 +283,54 @@ function getTriageGroups(items) {
     groups[5].items.push(item);
   });
 
-  return groups.map((group) => ({
-    ...group,
-    items: getOrderedItems(group.items),
-  })).filter((group) => group.items.length > 0);
+  return groups
+    .map((group) => ({
+      ...group,
+      items: getOrderedItems(group.items),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+function setSelectOptions(select, values) {
+  const currentValue = select.value || "all";
+  select.querySelectorAll("option:not([value='all'])").forEach((option) => option.remove());
+
+  values.forEach((value) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+
+  if ([...select.options].some((option) => option.value === currentValue)) {
+    select.value = currentValue;
+  } else {
+    select.value = "all";
+  }
+}
+
+function populateFilters(items) {
+  const statuses = [...new Set(items.map((item) => item.status).filter(Boolean))].sort((a, b) =>
+    String(a).localeCompare(String(b)),
+  );
+  const priorities = [...new Set(items.map((item) => item.priority).filter(Boolean))].sort((a, b) =>
+    String(a).localeCompare(String(b)),
+  );
+  const clients = [...new Set(items.map((item) => item.client).filter(Boolean))].sort((a, b) =>
+    String(getClientLabel(a)).localeCompare(String(getClientLabel(b))),
+  );
+  const owners = [...new Set(items.flatMap((item) => item._owners).filter(Boolean))].sort((a, b) =>
+    String(getOwnerLabel(a)).localeCompare(String(getOwnerLabel(b))),
+  );
+  const types = [...new Set(items.map((item) => item.type).filter(Boolean))].sort((a, b) =>
+    String(a).localeCompare(String(b)),
+  );
+
+  setSelectOptions(statusFilter, statuses);
+  setSelectOptions(priorityFilter, priorities);
+  setSelectOptions(clientFilter, clients);
+  setSelectOptions(ownerFilter, owners);
+  setSelectOptions(typeFilter, types);
 }
 
 function renderSummary(items) {
@@ -248,18 +355,13 @@ function renderSummary(items) {
     if (isDone(item)) summary.done += 1;
   });
 
-  const values = [
-    summary.overdue,
-    summary.today,
-    summary.blocked,
-    summary.waitingClient,
-    summary.waitingUs,
-    summary.done,
-  ];
+  const values = [summary.overdue, summary.today, summary.blocked, summary.waitingClient, summary.waitingUs, summary.done];
 
   summaryCards.forEach((card, index) => {
     const valueEl = card.querySelector(".summary-value");
+    const view = SUMMARY_VIEW_KEYS[index];
     if (valueEl) valueEl.textContent = String(values[index] ?? 0);
+    card.classList.toggle("is-active", state.quickView === view);
   });
 
   if (viewNavCounts[0]) viewNavCounts[0].textContent = String(items.length);
@@ -325,9 +427,25 @@ function buildItemCard(item) {
   `;
 }
 
-function renderBoard() {
-  const visibleItems = getVisibleItems();
+function renderEmptyState(messageTitle, messageBody, icon = "○") {
+  board.innerHTML = `
+    <section class="group">
+      <div class="group-head">
+        <div>
+          <h2 class="group-title">${escapeHTML(messageTitle)}</h2>
+          <p class="group-copy">${escapeHTML(messageBody)}</p>
+        </div>
+      </div>
+      <div class="empty-state">
+        <div class="empty-emoji">${escapeHTML(icon)}</div>
+        <h3>No items match this view.</h3>
+        <p>Try clearing search or filters, or switch the dataset mode back to normal.</p>
+      </div>
+    </section>
+  `;
+}
 
+function renderBoard(items) {
   if (!state.loaded) {
     board.innerHTML = `
       <section class="group">
@@ -367,6 +485,15 @@ function renderBoard() {
     return;
   }
 
+  if (items.length === 0) {
+    renderEmptyState(
+      "No matching work",
+      "Your search or filters removed everything from the current dataset.",
+      "!",
+    );
+    return;
+  }
+
   if (state.mode === "overloaded") {
     board.innerHTML = `
       <section class="group">
@@ -375,17 +502,17 @@ function renderBoard() {
             <h2 class="group-title">Overloaded queue</h2>
             <p class="group-copy">The data below is repeated 5× to stress the layout.</p>
           </div>
-          <span class="group-count">${visibleItems.length} items</span>
+          <span class="group-count">${items.length} items</span>
         </div>
         <div class="work-list work-list-overloaded">
-          ${visibleItems.map(buildItemCard).join("")}
+          ${items.map(buildItemCard).join("")}
         </div>
       </section>
     `;
     return;
   }
 
-  const groups = getTriageGroups(visibleItems);
+  const groups = getTriageGroups(items);
 
   board.innerHTML = `
     <div class="triage-grid">
@@ -411,6 +538,14 @@ function renderBoard() {
   `;
 }
 
+function renderAll() {
+  const visibleItems = getVisibleItems();
+  const filteredItems = applyFilters(visibleItems);
+  renderSummary(filteredItems);
+  renderBoard(filteredItems);
+  syncQuickViewUI();
+}
+
 function setTheme(theme) {
   state.theme = theme;
   root.dataset.theme = theme;
@@ -426,8 +561,52 @@ function setMode(mode) {
   });
   body.dataset.mode = mode;
   if (subtitle) subtitle.textContent = MODE_COPY[mode] || MODE_COPY.normal;
-  renderSummary(getVisibleItems());
-  renderBoard();
+  renderAll();
+}
+
+function syncQuickViewUI() {
+  summaryCards.forEach((card, index) => {
+    const view = SUMMARY_VIEW_KEYS[index];
+    card.classList.toggle("is-active", state.quickView === view);
+  });
+
+  navButtons.forEach((button, index) => {
+    const view = VIEW_BUTTON_KEYS[index] || "all";
+    button.classList.toggle("is-active", state.quickView === view);
+  });
+}
+
+function setQuickView(view) {
+  state.quickView = view;
+  syncQuickViewUI();
+  renderAll();
+}
+
+function setFilter(name, value) {
+  state.filters[name] = value;
+  renderAll();
+}
+
+function resetFilters() {
+  state.quickView = "all";
+  state.filters = {
+    search: "",
+    status: "all",
+    priority: "all",
+    client: "all",
+    owner: "all",
+    type: "all",
+  };
+
+  searchInput.value = "";
+  statusFilter.value = "all";
+  priorityFilter.value = "all";
+  clientFilter.value = "all";
+  ownerFilter.value = "all";
+  typeFilter.value = "all";
+
+  syncQuickViewUI();
+  renderAll();
 }
 
 function bindEvents() {
@@ -439,12 +618,45 @@ function bindEvents() {
     button.addEventListener("click", () => setMode(button.dataset.mode));
   });
 
-  navButtons.forEach((button) => {
+  navButtons.forEach((button, index) => {
     button.addEventListener("click", () => {
-      navButtons.forEach((btn) => btn.classList.remove("is-active"));
-      button.classList.add("is-active");
+      const view = VIEW_BUTTON_KEYS[index] || "all";
+      setQuickView(view);
     });
   });
+
+  summaryCards.forEach((card, index) => {
+    card.addEventListener("click", () => {
+      const view = SUMMARY_VIEW_KEYS[index];
+      if (view) setQuickView(view);
+    });
+  });
+
+  searchInput.addEventListener("input", (event) => {
+    setFilter("search", event.target.value);
+  });
+
+  statusFilter.addEventListener("change", (event) => {
+    setFilter("status", event.target.value);
+  });
+
+  priorityFilter.addEventListener("change", (event) => {
+    setFilter("priority", event.target.value);
+  });
+
+  clientFilter.addEventListener("change", (event) => {
+    setFilter("client", event.target.value);
+  });
+
+  ownerFilter.addEventListener("change", (event) => {
+    setFilter("owner", event.target.value);
+  });
+
+  typeFilter.addEventListener("change", (event) => {
+    setFilter("type", event.target.value);
+  });
+
+  resetFiltersBtn.addEventListener("click", resetFilters);
 }
 
 async function loadData() {
@@ -461,18 +673,19 @@ async function loadData() {
     throw new Error(`Could not load data/people-and-clients.json (${peopleResponse.status})`);
   }
 
-  const [workItems, peopleData] = await Promise.all([
-    workItemsResponse.json(),
-    peopleResponse.json(),
-  ]);
+  const [workItems, peopleData] = await Promise.all([workItemsResponse.json(), peopleResponse.json()]);
 
   const people = peopleData?.people || {};
   const clients = peopleData?.clients || {};
 
   state.peopleByInitial = people;
   state.clientById = clients;
-  state.items = prepareItems(Array.isArray(workItems) ? workItems : [], peopleData?.today || new Date().toISOString().slice(0, 10));
+  state.items = prepareItems(
+    Array.isArray(workItems) ? workItems : [],
+    peopleData?.today || new Date().toISOString().slice(0, 10),
+  );
   state.loaded = true;
+  populateFilters(state.items);
 }
 
 async function init() {
@@ -503,7 +716,7 @@ async function init() {
     return;
   }
 
-  renderSummary(state.items);
+  renderAll();
   setMode("normal");
 }
 
